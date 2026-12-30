@@ -69,7 +69,7 @@
   function findHeading(text, prefix) {
     var hs = document.querySelectorAll('h1,h2,h3');
     for (var i = 0; i < hs.length; i++) {
-      var t = hs[i].textContent.trim();
+      if (hs[i].closest('#ns-events-managed,#ns-event-image-panel')) continue; var t = hs[i].textContent.trim();
       if (prefix ? t.indexOf(text) === 0 : t === text) return hs[i];
     }
     return null;
@@ -86,7 +86,7 @@
     return best;
   }
   function renderPublic() {
-    var heading = findHeading('الفعاليات المعلنة');
+    var heading = findHeading('الفعاليات المعلنة', true);
     if (!heading || heading.closest('#ns-events-managed')) {
       var orig = document.querySelectorAll('h1,h2');
       heading = null;
@@ -103,7 +103,7 @@
         .sort(function (a, b) { return a.event_date < b.event_date ? 1 : -1; });
       var sig = today + '|' + rows.map(function (e) { return e.id + ':' + (e.image_url ? e.image_url.length : 0) + ':' + e.event_date; }).join(',');
       var existing = document.getElementById('ns-events-managed');
-      var host = cardAncestor(heading, ['سجّل اهتمامك', 'لوحة الإدارة', 'مرحباً بك في', 'ركن «الفعاليات السابقة»']);
+      var host = cardAncestor(heading, ['سجّل اهتمامك', 'لوحة الإدارة', 'مرحباً بك في', 'نبحث عن مدرب', 'نموذج الانضمام', 'ركن «الفعاليات السابقة»']);
       if (host && host.id !== 'ns-events-managed') host.style.display = 'none';
       if (existing && existing.getAttribute('data-sig') === sig) return;
       var wrap = existing || document.createElement('div');
