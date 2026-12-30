@@ -91,7 +91,7 @@
       var wanted = 'الفعاليات المعلنة (' + upcoming.length + ')';
       if (heading.textContent.trim() !== wanted) heading.textContent = wanted;
       var used = {};
-      var titles = Array.prototype.filter.call(host.querySelectorAll('h3,h4,div,span,p'), function (el) { return el.children.length === 0 && el.textContent.trim(); });
+      var titles = Array.prototype.filter.call(host.querySelectorAll('h3,h4,div,span,p'), function (el) { var t = el.textContent.trim(); return t && t.length < 90 && el.children.length <= 3; });
       for (var i = 0; i < titles.length; i++) {
         var title = titles[i].textContent.trim();
         var row = null;
