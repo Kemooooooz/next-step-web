@@ -91,7 +91,7 @@
       var wanted = 'الفعاليات المعلنة (' + upcoming.length + ')';
       if (heading.textContent.trim() !== wanted) heading.textContent = wanted;
       var used = {};
-      var titles = host.querySelectorAll('h3');
+      var titles = Array.prototype.filter.call(host.querySelectorAll('h3,h4,div,span,p'), function (el) { return el.children.length === 0 && el.textContent.trim(); });
       for (var i = 0; i < titles.length; i++) {
         var title = titles[i].textContent.trim();
         var row = null;
@@ -100,7 +100,7 @@
         }
         if (!row) continue;
         used[row.id] = true;
-        var cardEl = titles[i].closest('article') || titles[i].parentElement.parentElement;
+        var cardEl = titles[i].closest('article'); if (!cardEl) { var up = titles[i]; for (var k = 0; k < 6 && up.parentElement; k++) { up = up.parentElement; if ((up.textContent || '').indexOf('الفعاليات المعلنة') > -1) break; cardEl = up; if (up.querySelector('button')) break; } }
         if (!cardEl) continue;
         if (row.event_date && row.event_date < today) {
           if (cardEl.style.display !== 'none') cardEl.style.display = 'none';
