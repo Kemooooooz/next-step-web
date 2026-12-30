@@ -229,3 +229,75 @@
   window.addEventListener('hashchange', schedule);
   schedule();
 })();
+
+/* Past events: horizontal slider (drag + arrows) instead of a crowded grid. */
+(function () {
+  function enhance() {
+    var box = document.getElementById('ns-past-events');
+    if (!box || box.dataset.nsSlider) return;
+    box.dataset.nsSlider = '1';
+    var track = null;
+    var divs = box.querySelectorAll('div');
+    for (var i = 0; i < divs.length; i++) {
+      if ((divs[i].getAttribute('style') || '').indexOf('grid') > -1) { track = divs[i]; break; }
+    }
+    if (!track) {
+      track = document.createElement('div');
+      var msg = box.querySelector('p');
+      if (msg) { box.insertBefore(track, msg); track.appendChild(msg); }
+      else box.appendChild(track);
+    }
+    track.id = 'ns-past-track';
+    track.setAttribute('role', 'region');
+    track.setAttribute('aria-label', 'الفعاليات السابقة - مرّر أفقيًا أو اسحب');
+    track.style.display = 'flex';
+    track.style.gap = '14px';
+    track.style.overflowX = 'auto';
+    track.style.overflowY = 'hidden';
+    track.style.scrollSnapType = 'x mandatory';
+    track.style.scrollBehavior = 'smooth';
+    track.style.cursor = 'grab';
+    track.style.padding = '4px 2px 12px';
+    track.style.webkitOverflowScrolling = 'touch';
+    Array.prototype.forEach.call(track.children, function (card) {
+      card.style.flex = '0 0 min(320px, 85%)';
+      card.style.scrollSnapAlign = 'start';
+    });
+    var controls = document.createElement('div');
+    controls.id = 'ns-past-controls';
+    controls.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin:0 0 8px';
+    function arrow(label, text, dir) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.setAttribute('aria-label', label);
+      b.style.cssText = 'width:40px;height:40px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:22px;line-height:1;cursor:pointer';
+      b.addEventListener('click', function () {
+        track.scrollBy({ left: dir * Math.max(280, track.clientWidth * 0.8), behavior: 'smooth' });
+      });
+      return b;
+    }
+    controls.appendChild(arrow('تمرير الفعاليات السابقة إلى اليمين', '\u203A', 1));
+    controls.appendChild(arrow('تمرير الفعاليات السابقة إلى اليسار', '\u2039', -1));
+    box.insertBefore(controls, track);
+    var hint = document.createElement('div');
+    hint.textContent = 'اسحب يمينًا وشمالًا أو استخدم الأسهم لتصفح الفعاليات السابقة';
+    hint.style.cssText = 'font-size:12px;color:#64748b;margin:0 0 6px';
+    box.insertBefore(hint, track);
+    var down = false, startX = 0, startScroll = 0;
+    track.addEventListener('pointerdown', function (e) {
+      down = true; startX = e.clientX; startScroll = track.scrollLeft;
+      track.style.cursor = 'grabbing'; track.style.scrollBehavior = 'auto';
+      if (track.setPointerCapture) { try { track.setPointerCapture(e.pointerId); } catch (err) {} }
+    });
+    track.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      track.scrollLeft = startScroll - (e.clientX - startX);
+    });
+    function endDrag() { down = false; track.style.cursor = 'grab'; track.style.scrollBehavior = 'smooth'; }
+    track.addEventListener('pointerup', endDrag);
+    track.addEventListener('pointercancel', endDrag);
+  }
+  new MutationObserver(enhance).observe(document.documentElement, { childList: true, subtree: true });
+  enhance();
+})();
