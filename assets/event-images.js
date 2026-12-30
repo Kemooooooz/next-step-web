@@ -301,3 +301,33 @@
   new MutationObserver(enhance).observe(document.documentElement, { childList: true, subtree: true });
   enhance();
 })();
+
+/* Past events belong only in the past-events slider, not in announced. */
+(function () {
+  function hidePastFromAnnounced() {
+    var track = document.getElementById('ns-past-track');
+    if (!track) return;
+    var titles = Array.prototype.map.call(track.querySelectorAll('h3'), function (h) { return h.textContent.trim(); });
+    if (!titles.length) return;
+    var buttons = Array.prototype.filter.call(document.querySelectorAll('button'), function (b) {
+      return b.textContent.indexOf('تسجيل ضيف') > -1;
+    });
+    buttons.forEach(function (btn) {
+      var node = btn, card = null;
+      for (var i = 0; i < 8 && node.parentElement; i++) {
+        node = node.parentElement;
+        var regs = Array.prototype.filter.call(node.querySelectorAll('button'), function (b) {
+          return b.textContent.indexOf('تسجيل ضيف') > -1;
+        });
+        if (regs.length !== 1) break;
+        if (node.querySelector('#ns-past-track')) break;
+        card = node;
+      }
+      if (card && titles.some(function (t) { return card.textContent.indexOf(t) > -1; })) {
+        card.style.display = 'none';
+      }
+    });
+  }
+  new MutationObserver(hidePastFromAnnounced).observe(document.documentElement, { childList: true, subtree: true });
+  hidePastFromAnnounced();
+})();
