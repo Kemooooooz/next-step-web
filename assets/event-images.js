@@ -234,7 +234,7 @@
 (function () {
   function enhance() {
     var box = document.getElementById('ns-past-events');
-    if (!box || box.dataset.nsSlider) return;
+    if (!box || box.querySelector('#ns-past-controls')) return;
     box.dataset.nsSlider = '1';
     var track = null;
     var divs = box.querySelectorAll('div');
