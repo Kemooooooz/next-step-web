@@ -88,7 +88,7 @@
         .sort(function (a, b) { return a.event_date < b.event_date ? 1 : -1; });
       var host = cardAncestor(heading, ['سجّل اهتمامك', 'لوحة الإدارة', 'مرحباً بك في', 'نبحث عن مدرب', 'نموذج الانضمام', 'ركن «الفعاليات السابقة»']);
       if (!host) return;
-      var wanted = 'الفعاليات المعلنة (' + upcoming.length + ')';
+      var wanted = 'الفعاليات المعلنة (' + upcoming.length + ')'; upcoming.forEach(function (row) { if (!row.image_url || host.querySelector('img.ns-event-poster[data-event-id="' + row.id + '"]')) return; var pimg = document.createElement('img'); pimg.className = 'ns-event-poster'; pimg.setAttribute('data-event-id', row.id); pimg.src = row.image_url; pimg.alt = 'بوستر ' + row.title; pimg.loading = 'lazy'; pimg.style.cssText = 'width:100%;max-height:520px;object-fit:contain;background:#0b1220;border-radius:12px;margin:12px 0;display:block'; var anchor = heading; while (anchor.parentElement && anchor.parentElement !== host) anchor = anchor.parentElement; host.insertBefore(pimg, anchor.nextSibling); });
       if (heading.textContent.trim() !== wanted) heading.textContent = wanted;
       var used = {};
       var titles = Array.prototype.filter.call(host.querySelectorAll('h3,h4,div,span,p'), function (el) { var t = el.textContent.trim(); return t && t.length < 90 && el.children.length <= 3; });
@@ -104,7 +104,7 @@
         if (!cardEl) continue;
         if (row.event_date && row.event_date < today) {
           if (cardEl.style.display !== 'none') cardEl.style.display = 'none';
-        } else if (row.image_url && !cardEl.querySelector('img.ns-event-poster')) {
+        } else if (false) {
           var img = document.createElement('img');
           img.className = 'ns-event-poster';
           img.src = row.image_url;
