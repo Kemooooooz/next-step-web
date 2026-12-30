@@ -19,7 +19,9 @@
     return isNaN(dt) ? d : dt.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   }
   function headers(token) {
-    var h = { apikey: KEY, 'Content-Type': 'application/json' }; if (token) h.Authorization = 'Bearer ' + token; return h;
+    var h = { apikey: KEY, 'Content-Type': 'application/json' };
+    if (token) h.Authorization = 'Bearer ' + token;
+    return h;
   }
   function sessionToken() {
     try {
@@ -42,35 +44,26 @@
       return r.json();
     }).then(function (rows) { cache = { at: Date.now(), rows: rows }; return rows; });
   }
-  function card(e, past) {
+  function pastCard(e) {
     var img = e.image_url
       ? '<img src="' + esc(e.image_url) + '" alt="بوستر ' + esc(e.title) + '" loading="lazy" style="width:100%;max-height:440px;object-fit:contain;background:#0b1220;border-radius:12px;margin-bottom:12px;display:block">'
       : '';
     var meta = [fmtDate(e.event_date), e.event_time ? String(e.event_time).slice(0, 5) : '', e.location || ''].filter(Boolean).join(' · ');
-    return '<article style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:16px">'
+    return '<article style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:16px;color:#0f172a">'
       + img
       + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:8px">'
-      + '<span style="font-size:12px;padding:3px 10px;border-radius:999px;background:rgba(16,185,129,.15);color:#34d399">' + esc(e.event_type || 'فعالية') + '</span>'
-      + (past ? '<span style="font-size:12px;color:#94a3b8">انتهت</span>' : '')
-      + '</div>'
+      + '<span style="font-size:12px;padding:3px 10px;border-radius:999px;background:#dcfce7;color:#15803d">' + esc(e.event_type || 'فعالية') + '</span>'
+      + '<span style="font-size:12px;color:#64748b">انتهت</span></div>'
       + '<h3 style="margin:0 0 8px;font-size:18px">' + esc(e.title) + '</h3>'
-      + '<div style="color:#94a3b8;font-size:13px;margin-bottom:8px">' + esc(meta) + '</div>'
-      + (e.public_description ? '<p style="margin:0;color:#cbd5e1;font-size:14px;line-height:1.8">' + esc(e.public_description) + '</p>' : '')
+      + '<div style="color:#64748b;font-size:13px;margin-bottom:8px">' + esc(meta) + '</div>'
+      + (e.public_description ? '<p style="margin:0;color:#334155;font-size:14px;line-height:1.8">' + esc(e.public_description) + '</p>' : '')
       + '</article>';
   }
-  function sectionHtml(title, rows, past, emptyText) {
-    return '<div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 14px">'
-      + '<h2 style="margin:0;font-size:20px">' + esc(title) + '</h2>'
-      + '<span style="font-size:12px;color:#94a3b8">' + rows.length + ' فعالية</span></div>'
-      + (rows.length
-        ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px">' + rows.map(function (e) { return card(e, past); }).join('') + '</div>'
-        : '<p style="color:#94a3b8;margin:0">' + esc(emptyText) + '</p>');
-  }
-  function findHeading(text, prefix) {
+  function findHeading(text) {
     var hs = document.querySelectorAll('h1,h2,h3');
     for (var i = 0; i < hs.length; i++) {
-      if (hs[i].closest('#ns-events-managed,#ns-event-image-panel')) continue; var t = hs[i].textContent.trim();
-      if (prefix ? t.indexOf(text) === 0 : t === text) return hs[i];
+      if (hs[i].closest('#ns-past-events,#ns-event-image-panel')) continue;
+      if (hs[i].textContent.trim().indexOf(text) === 0) return hs[i];
     }
     return null;
   }
@@ -86,37 +79,56 @@
     return best;
   }
   function renderPublic() {
-    var heading = findHeading('الفعاليات المعلنة', true);
-    if (!heading || heading.closest('#ns-events-managed')) {
-      var orig = document.querySelectorAll('h1,h2');
-      heading = null;
-      for (var i = 0; i < orig.length; i++) {
-        if (orig[i].textContent.trim() === 'الفعاليات المعلنة' && !orig[i].closest('#ns-events-managed')) { heading = orig[i]; break; }
-      }
-      if (!heading && document.getElementById('ns-events-managed')) return;
-      if (!heading) return;
-    }
+    var heading = findHeading('الفعاليات المعلنة');
+    if (!heading) return;
     fetchPublished().then(function (rows) {
       var today = todayCairo();
       var upcoming = rows.filter(function (e) { return !e.event_date || e.event_date >= today; });
       var past = rows.filter(function (e) { return e.event_date && e.event_date < today; })
         .sort(function (a, b) { return a.event_date < b.event_date ? 1 : -1; });
-      var sig = today + '|' + rows.map(function (e) { return e.id + ':' + (e.image_url ? e.image_url.length : 0) + ':' + e.event_date; }).join(',');
-      var existing = document.getElementById('ns-events-managed');
       var host = cardAncestor(heading, ['سجّل اهتمامك', 'لوحة الإدارة', 'مرحباً بك في', 'نبحث عن مدرب', 'نموذج الانضمام', 'ركن «الفعاليات السابقة»']);
-      if (host && host.id !== 'ns-events-managed') host.style.display = 'none';
+      if (!host) return;
+      var wanted = 'الفعاليات المعلنة (' + upcoming.length + ')';
+      if (heading.textContent.trim() !== wanted) heading.textContent = wanted;
+      var used = {};
+      var titles = host.querySelectorAll('h3');
+      for (var i = 0; i < titles.length; i++) {
+        var title = titles[i].textContent.trim();
+        var row = null;
+        for (var j = 0; j < rows.length; j++) {
+          if (!used[rows[j].id] && String(rows[j].title).trim() === title) { row = rows[j]; break; }
+        }
+        if (!row) continue;
+        used[row.id] = true;
+        var cardEl = titles[i].closest('article') || titles[i].parentElement.parentElement;
+        if (!cardEl) continue;
+        if (row.event_date && row.event_date < today) {
+          if (cardEl.style.display !== 'none') cardEl.style.display = 'none';
+        } else if (row.image_url && !cardEl.querySelector('img.ns-event-poster')) {
+          var img = document.createElement('img');
+          img.className = 'ns-event-poster';
+          img.src = row.image_url;
+          img.alt = 'بوستر ' + row.title;
+          img.loading = 'lazy';
+          img.style.cssText = 'width:100%;max-height:520px;object-fit:contain;background:#0b1220;border-radius:12px;margin-bottom:12px;display:block';
+          cardEl.insertBefore(img, cardEl.firstChild);
+        }
+      }
+      var sig = today + '|' + past.map(function (e) { return e.id + ':' + (e.image_url ? e.image_url.length : 0) + ':' + e.event_date; }).join(',');
+      var existing = document.getElementById('ns-past-events');
       if (existing && existing.getAttribute('data-sig') === sig) return;
-      var wrap = existing || document.createElement('div');
-      wrap.id = 'ns-events-managed';
+      var wrap = existing || document.createElement('section');
+      wrap.id = 'ns-past-events';
       wrap.setAttribute('data-sig', sig);
       wrap.setAttribute('dir', 'rtl');
-      wrap.innerHTML =
-        '<section style="background:rgba(15,23,42,.55);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:20px;margin-bottom:20px">'
-        + sectionHtml('الفعاليات المعلنة', upcoming, false, 'لا توجد فعاليات قادمة معلنة حالياً.') + '</section>'
-        + '<section style="background:rgba(15,23,42,.55);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:20px;margin-bottom:20px">'
-        + sectionHtml('ركن «الفعاليات السابقة»', past, true, 'لا توجد فعاليات سابقة منشورة بعد.') + '</section>';
-      if (!existing && host && host.parentElement) host.parentElement.insertBefore(wrap, host.nextSibling);
-      else if (!existing) heading.parentElement.appendChild(wrap);
+      wrap.style.cssText = 'background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;padding:20px;margin-top:20px;color:#0f172a';
+      wrap.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 14px">'
+        + '<h2 style="margin:0;font-size:20px">ركن «الفعاليات السابقة»</h2>'
+        + '<span style="font-size:12px;color:#64748b">' + past.length + ' فعالية</span></div>'
+        + (past.length
+          ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px">' + past.map(pastCard).join('') + '</div>'
+          : '<p style="color:#64748b;margin:0">لا توجد فعاليات سابقة منشورة بعد.</p>');
+      if (!existing && host.parentElement) host.parentElement.insertBefore(wrap, host.nextSibling);
     }).catch(function () {});
   }
   function fileToDataUrl(file) {
@@ -141,24 +153,24 @@
   }
   function renderAdmin() {
     if (document.getElementById('ns-event-image-panel')) return;
-    var heading = findHeading('مواعيد الفعاليات', true);
+    var heading = findHeading('مواعيد الفعاليات');
     if (!heading) return;
     var token = sessionToken();
     if (!token) return;
     var panel = document.createElement('section');
     panel.id = 'ns-event-image-panel';
     panel.setAttribute('dir', 'rtl');
-    panel.style.cssText = 'background:rgba(15,23,42,.55);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:20px;margin:20px 0';
+    panel.style.cssText = 'background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;padding:20px;margin:20px 0;color:#0f172a';
     panel.innerHTML = '<h2 style="margin:0 0 6px;font-size:18px">صورة / بوستر الفعالية</h2>'
-      + '<p style="color:#94a3b8;font-size:13px;margin:0 0 14px">اختر فعالية وارفع صورتها لتظهر في بطاقتها بالرابط العام (وفي ركن الفعاليات السابقة بعد انتهائها).</p>'
+      + '<p style="color:#64748b;font-size:13px;margin:0 0 14px">اختر فعالية وارفع صورتها لتظهر في بطاقتها بالرابط العام (وفي ركن الفعاليات السابقة بعد انتهائها).</p>'
       + '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">'
-      + '<select id="ns-event-select" style="min-width:260px;padding:10px;border-radius:10px;background:#0b1220;color:#e2e8f0;border:1px solid rgba(255,255,255,.15)"><option value="">جاري تحميل الفعاليات…</option></select>'
-      + '<input id="ns-event-file" type="file" accept="image/*" style="color:#cbd5e1">'
+      + '<select id="ns-event-select" style="min-width:260px;padding:10px;border-radius:10px;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1"><option value="">جاري تحميل الفعاليات…</option></select>'
+      + '<input id="ns-event-file" type="file" accept="image/*" style="color:#334155">'
       + '<button id="ns-event-upload" type="button" style="padding:10px 18px;border:0;border-radius:10px;background:#059669;color:#fff;cursor:pointer;font-weight:700">رفع صورة الفعالية</button>'
       + '</div>'
-      + '<div id="ns-event-status" style="margin-top:10px;font-size:13px;color:#94a3b8"></div>'
+      + '<div id="ns-event-status" style="margin-top:10px;font-size:13px;color:#64748b"></div>'
       + '<img id="ns-event-preview" alt="معاينة صورة الفعالية" style="display:none;max-width:320px;width:100%;margin-top:12px;border-radius:12px">';
-    var host = cardAncestor(heading, ['إضافة فعالية جديدة']);
+    var host = cardAncestor(heading, ['إضافة فعالية', 'لوحة التحكم']);
     if (host && host.parentElement) host.parentElement.insertBefore(panel, host);
     else heading.parentElement.insertBefore(panel, heading);
     var select = panel.querySelector('#ns-event-select');
