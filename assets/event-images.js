@@ -5,7 +5,6 @@
   var SB = 'https://eoxtvxbrqsrrsgoggegx.supabase.co';
   var KEY = 'sb_publishable_82Zucq5ps8T8YD3jntVIQw_fR4PvaQ4';
   var cache = { at: 0, rows: null };
-
   function todayCairo() {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   }
@@ -67,25 +66,36 @@
         ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px">' + rows.map(function (e) { return card(e, past); }).join('') + '</div>'
         : '<p style="color:#94a3b8;margin:0">' + esc(emptyText) + '</p>');
   }
-  function findHeading(text) {
+  function findHeading(text, prefix) {
     var hs = document.querySelectorAll('h1,h2,h3');
-    for (var i = 0; i < hs.length; i++) if (hs[i].textContent.trim() === text) return hs[i];
+    for (var i = 0; i < hs.length; i++) {
+      var t = hs[i].textContent.trim();
+      if (prefix ? t.indexOf(text) === 0 : t === text) return hs[i];
+    }
     return null;
   }
   function cardAncestor(heading, mustNotContain) {
+    var best = heading.parentElement;
     var el = heading;
     for (var i = 0; i < 6 && el.parentElement; i++) {
       el = el.parentElement;
       var t = el.textContent || '';
-      var bad = mustNotContain.some(function (s) { return t.indexOf(s) > -1; });
-      if (!bad && el.querySelectorAll('h1,h2,h3').length === 1) return el;
-      if (bad) return el.previousElementSibling && heading.closest('section,div');
+      if (mustNotContain.some(function (s) { return t.indexOf(s) > -1; })) break;
+      best = el;
     }
-    return heading.parentElement;
+    return best;
   }
   function renderPublic() {
     var heading = findHeading('الفعاليات المعلنة');
-    if (!heading) return;
+    if (!heading || heading.closest('#ns-events-managed')) {
+      var orig = document.querySelectorAll('h1,h2');
+      heading = null;
+      for (var i = 0; i < orig.length; i++) {
+        if (orig[i].textContent.trim() === 'الفعاليات المعلنة' && !orig[i].closest('#ns-events-managed')) { heading = orig[i]; break; }
+      }
+      if (!heading && document.getElementById('ns-events-managed')) return;
+      if (!heading) return;
+    }
     fetchPublished().then(function (rows) {
       var today = todayCairo();
       var upcoming = rows.filter(function (e) { return !e.event_date || e.event_date >= today; });
@@ -93,7 +103,7 @@
         .sort(function (a, b) { return a.event_date < b.event_date ? 1 : -1; });
       var sig = today + '|' + rows.map(function (e) { return e.id + ':' + (e.image_url ? e.image_url.length : 0) + ':' + e.event_date; }).join(',');
       var existing = document.getElementById('ns-events-managed');
-      var host = cardAncestor(heading, ['سجّل اهتمامك', 'لوحة الإدارة', 'مرحباً بك في']);
+      var host = cardAncestor(heading, ['سجّل اهتمامك', 'لوحة الإدارة', 'مرحباً بك في', 'ركن «الفعاليات السابقة»']);
       if (host && host.id !== 'ns-events-managed') host.style.display = 'none';
       if (existing && existing.getAttribute('data-sig') === sig) return;
       var wrap = existing || document.createElement('div');
@@ -107,7 +117,7 @@
         + sectionHtml('ركن «الفعاليات السابقة»', past, true, 'لا توجد فعاليات سابقة منشورة بعد.') + '</section>';
       if (!existing && host && host.parentElement) host.parentElement.insertBefore(wrap, host.nextSibling);
       else if (!existing) heading.parentElement.appendChild(wrap);
-    }).catch(function () { /* keep original rendering on error */ });
+    }).catch(function () {});
   }
   function fileToDataUrl(file) {
     return new Promise(function (resolve, reject) {
@@ -131,7 +141,7 @@
   }
   function renderAdmin() {
     if (document.getElementById('ns-event-image-panel')) return;
-    var heading = findHeading('جميع الفعاليات والمواعيد');
+    var heading = findHeading('مواعيد الفعاليات', true);
     if (!heading) return;
     var token = sessionToken();
     if (!token) return;
@@ -154,22 +164,22 @@
     var select = panel.querySelector('#ns-event-select');
     var status = panel.querySelector('#ns-event-status');
     var preview = panel.querySelector('#ns-event-preview');
+    function showPreview(rows) {
+      var row = (rows || []).filter(function (e) { return String(e.id) === select.value; })[0];
+      if (row && row.image_url) { preview.src = row.image_url; preview.style.display = 'block'; }
+      else { preview.removeAttribute('src'); preview.style.display = 'none'; }
+    }
     function loadEvents(keepId) {
       return fetch(SB + '/rest/v1/events_schedule?select=id,title,event_date,is_published,image_url&order=event_date.desc', { headers: headers(token) })
         .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
         .then(function (rows) {
           select.innerHTML = rows.map(function (e) {
-            return '<option value="' + esc(e.id) + '" data-has-image="' + (e.image_url ? '1' : '') + '">' + esc(e.title) + ' — ' + esc(e.event_date || '') + (e.image_url ? ' (لها صورة)' : '') + '</option>';
+            return '<option value="' + esc(e.id) + '">' + esc(e.title) + ' — ' + esc(e.event_date || '') + (e.image_url ? ' (لها صورة)' : '') + '</option>';
           }).join('') || '<option value="">لا توجد فعاليات</option>';
           if (keepId) select.value = keepId;
           showPreview(rows);
           return rows;
         });
-    }
-    function showPreview(rows) {
-      var row = (rows || []).filter(function (e) { return String(e.id) === select.value; })[0];
-      if (row && row.image_url) { preview.src = row.image_url; preview.style.display = 'block'; }
-      else { preview.removeAttribute('src'); preview.style.display = 'none'; }
     }
     var lastRows = [];
     loadEvents().then(function (rows) { lastRows = rows; }).catch(function (err) { status.textContent = 'تعذّر تحميل الفعاليات: ' + err.message; });
