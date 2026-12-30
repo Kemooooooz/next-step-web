@@ -19,7 +19,7 @@
     return isNaN(dt) ? d : dt.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   }
   function headers(token) {
-    return { apikey: KEY, Authorization: 'Bearer ' + (token || KEY), 'Content-Type': 'application/json' };
+    var h = { apikey: KEY, 'Content-Type': 'application/json' }; if (token) h.Authorization = 'Bearer ' + token; return h;
   }
   function sessionToken() {
     try {
