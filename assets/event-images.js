@@ -331,3 +331,67 @@
   new MutationObserver(hidePastFromAnnounced).observe(document.documentElement, { childList: true, subtree: true });
   hidePastFromAnnounced();
 })();
+
+/* First-paint correction: a past event must never appear under «الفعاليات المعلنة».
+   The poster query above returns ~1.5 MB of base64 images and can take 10-20 s on a
+   phone, so the date check reads the rendered dates instead of waiting for it. */
+(function () {
+  'use strict';
+  function todayCairo() {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  }
+  function eventDate(card) {
+    var els = card.querySelectorAll('span,div');
+    for (var i = 0; i < els.length; i++) {
+      var t = els[i].textContent || '';
+      if (t.indexOf('\uD83D\uDCC5') === -1) continue;
+      var m = t.match(/(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return m[1] + '-' + m[2] + '-' + m[3];
+    }
+    return null;
+  }
+  function findHeading() {
+    var hs = document.querySelectorAll('h1,h2,h3');
+    for (var i = 0; i < hs.length; i++) {
+      if (hs[i].closest('#ns-past-events,#ns-event-image-panel')) continue;
+      if (hs[i].textContent.trim().indexOf('الفعاليات المعلنة') === 0) return hs[i];
+    }
+    return null;
+  }
+  function sync() {
+    var heading = findHeading();
+    if (!heading || heading.textContent.indexOf('\u2026') > -1) return;
+    var panel = heading.parentElement;
+    if (!panel) return;
+    var list = null;
+    for (var i = 0; i < panel.children.length; i++) {
+      var ch = panel.children[i];
+      if (ch !== heading && (ch.getAttribute('style') || '').indexOf('column') > -1) { list = ch; break; }
+    }
+    if (!list) return;
+    var today = todayCairo(), upcoming = 0, cards = list.children;
+    for (var k = 0; k < cards.length; k++) {
+      var d = eventDate(cards[k]);
+      if (d && d < today) {
+        if (cards[k].style.display !== 'none') cards[k].style.display = 'none';
+      } else {
+        if (cards[k].style.display === 'none') cards[k].style.display = '';
+        upcoming++;
+      }
+    }
+    var want = 'الفعاليات المعلنة (' + upcoming + ')';
+    if (heading.textContent.trim() === want) return;
+    for (var n = heading.childNodes.length - 1; n >= 0; n--) {
+      var node = heading.childNodes[n];
+      if (node.nodeType === 3 && /[\d\u2026]/.test(node.nodeValue)) { node.nodeValue = String(upcoming); return; }
+    }
+    heading.textContent = want;
+  }
+  new MutationObserver(sync).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('hashchange', sync);
+  window.addEventListener('load', sync);
+  sync();
+  setTimeout(sync, 300);
+  setTimeout(sync, 1200);
+  setTimeout(sync, 3000);
+})();
