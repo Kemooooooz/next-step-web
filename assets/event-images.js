@@ -320,10 +320,10 @@
           return b.textContent.indexOf('تسجيل ضيف') > -1;
         });
         if (regs.length !== 1) break;
-        if (node.querySelector('#ns-past-track')) break;
+        if (node.querySelector('#ns-past-track')) break; if ((node.textContent || '').indexOf('الفعاليات المعلنة') > -1) break; if (node.querySelectorAll('strong').length !== 1) break;
         card = node;
       }
-      if (card && titles.some(function (t) { return card.textContent.indexOf(t) > -1; })) {
+      var own = card && card.querySelector('strong'); if (own && titles.indexOf(own.textContent.trim()) > -1) {
         card.style.display = 'none';
       }
     });
@@ -361,7 +361,7 @@
   function sync() {
     var heading = findHeading();
     if (!heading || heading.textContent.indexOf('\u2026') > -1) return;
-    var panel = heading.parentElement;
+    var panel = heading.parentElement; if (panel && panel.style.display === 'none') panel.style.display = '';
     if (!panel) return;
     var list = null;
     for (var i = 0; i < panel.children.length; i++) {
